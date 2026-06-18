@@ -1,25 +1,28 @@
 CROSS = riscv64-unknown-elf-
+CC = $(CROSS)gcc
+LD = $(CROSS)ld
+CFLAGS = -march=rv64gc -mabi=lp64 -mcmodel=medany -msmall-data-limit=0 -ffreestanding -nostdlib -nostartfiles -fno-stack-protector -Wall
 
-CFLAGS = -march=rv64gc -mabi=lp64 \
-         -mcmodel=medany \
-         -msmall-data-limit=0 \
-         -ffreestanding \
-         -nostdlib -nostartfiles \
-         -fno-stack-protector \
-         -Wall -Iinclude
+OBJS = start.o trap_entry.o context.o main.o uart.o memory.o task.o scheduler.o trap.o timer.o
 
-OBJS = start.o trap_entry.o context.o main.o uart.o memory.o task.o scheduler.o trap.o timer.o // <-- LINHA MODIFICADA
+all: kernel.elf
 
-all:
-	$(CROSS)gcc $(CFLAGS) -c boot/start.S
-	$(CROSS)gcc $(CFLAGS) -c boot/trap_entry.S
-	$(CROSS)gcc $(CFLAGS) -c kernel/context.S
+kernel.elf: $(OBJS)
+	$(LD) -T linker.ld $(OBJS) -o kernel.elf
 
-	$(CROSS)gcc $(CFLAGS) -c kernel/main.c
-	$(CROSS)gcc $(CFLAGS) -c kernel/task.c
-	$(CROSS)gcc $(CFLAGS) -c kernel/scheduler.c
-	$(CROSS)gcc $(CFLAGS) -c kernel/uart.c
-	$(CROSS)gcc $(CFLAGS) -c kernel/string.c
-	$(CROSS)gcc $(CFLAGS) -c kernel/memory.c
+%.o: boot/%.S
+	$(CC) $(CFLAGS) -Iinclude -c $< -o $@
 
-	$(CROSS)ld -T linker.ld $(OBJS) -o kernel.elf
+%.o: kernel/%.S
+	$(CC) $(CFLAGS) -Iinclude -c $< -o $@
+
+%.o: kernel/%.c
+	$(CC) $(CFLAGS) -Iinclude -c $< -o $@
+
+clean:
+	rm -f *.o kernel.elf
+
+run: kernel.elf
+	qemu-system-riscv64 -machine virt -m 128M -nographic -bios default -kernel kernel.elf
+
+.PHONY: all clean run

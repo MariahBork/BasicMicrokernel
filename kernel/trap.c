@@ -1,29 +1,43 @@
 #include "trap.h"
 #include "timer.h"
 #include "scheduler.h"
+#include "uart.h"
 
 void trap_handler(uint64_t *frame) {
-    unsigned long scause;
+    uart_print("[DEBUG] Entrou no trap_handler\n");
     
-    // Lê o CSR scause que diz a CAUSA do trap
+    unsigned long scause;
     __asm__ volatile ("csrr %0, scause" : "=r"(scause));
     
-    // Bit 63 = 1 significa que é uma INTERRUPÇÃO (não exceção)
-    // Exceções são erros tipo instrução inválida, page fault
+    uart_print("[DEBUG] scause lido: ");
+    // Não vamos printar o número hexa para não complicar, só vamos verificar
+    
+    // Verifica se é interrupção (bit 63 = 1)
     if (scause & (1UL << 63)) {
-        // Pega o código da interrupção (últimos 8 bits)
+        uart_print("[DEBUG] É uma interrupção\n");
         long code = scause & 0xFF;
         
-        // Código 5 = Supervisor Timer Interrupt
+        uart_print("[DEBUG] Código da interrupção: ");
+        // Imprime o código (simplificado, sem conversão para hexa)
+        // Vamos usar um truque: printar como número decimal
+        // Como não temos print_int, vamos apenas verificar se é 5
+        
         if (code == 5) {
-            // Programa a próxima interrupção
-            timer_next();
+            uart_print("[DEBUG] É interrupção de timer! (código 5)\n");
             
-            // Chama o escalonador para trocar de task
-            // O frame tem os registradores da task que foi interrompida
+            uart_print("[DEBUG] Chamando timer_next()...\n");
+            timer_next();
+            uart_print("[DEBUG] timer_next() retornou\n");
+            
+            uart_print("[DEBUG] Chamando schedule_from_trap()...\n");
             schedule_from_trap(frame);
+            uart_print("[DEBUG] schedule_from_trap() retornou\n");
+        } else {
+            uart_print("[DEBUG] Código diferente de 5. Ignorando.\n");
         }
+    } else {
+        uart_print("[DEBUG] Não é interrupção. É exceção. Ignorando.\n");
     }
-    // Se não for interrupção de timer, a gente ignora
-    // Nesse trabalho só precisamos tratar o timer mesmo
+    
+    uart_print("[DEBUG] trap_handler finalizado\n");
 }
